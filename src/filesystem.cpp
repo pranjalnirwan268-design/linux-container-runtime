@@ -74,6 +74,53 @@ void ContainerFilesystem::setup(const std::filesystem::path& rootfs_path) {
         fail("mount(/dev)");
     }
 
+    // Bind-mounting essential pseudo devices
+    const char* devices[] = {"null", "zero", "full", "random", "urandom"};
+    for (const char* dev : devices){
+        char src[64];
+        char dst[64];
+        std::snprintf(src, sizeof(src), "/.old_root/dev/%s", dev);
+        std::snprintf(dst, sizeof(dst), "/dev/%s", dev);
+
+        // Creating an empty file for mount target
+        int fd = open(dst, O_CREAT | O_RDWR | O_CLOEXEC, 0666);
+        if(fd == -1){
+            fail("open(/dev/<device>)");
+        }
+        close(fd);
+
+        // Bind-mounting this particular safe device from host's devtmpfs
+        if(mount(src, dst, nullptr, MS_BIND, nullptr) == -1){
+            fail("mount(MS_BIND /dev/<device>)");
+        }
+    }
+
+    // 2. Interactive terminals ke liye /dev/pts (devpts) mount karna
+    if (mkdir("/dev/pts", 0755) == -1 && errno != EEXIST) {
+        fail("mkdir(/dev/pts)");
+    }
+    if (mount("devpts", "/dev/pts", "devpts", MS_NOSUID | MS_NOEXEC,
+            "newinstance,ptmxmode=0666,mode=0620") == -1) {
+        fail("mount(/dev/pts)");
+    }
+
+    // 3. Standard file descriptors ke symlinks banana
+    const struct {
+        const char* target;
+        const char* linkpath;
+    } links[] = {
+        {"/proc/self/fd", "/dev/fd"},
+        {"/proc/self/fd/0", "/dev/stdin"},
+        {"/proc/self/fd/1", "/dev/stdout"},
+        {"/proc/self/fd/2", "/dev/stderr"},
+    };
+
+    for (const auto& l : links) {
+        if (symlink(l.target, l.linkpath) == -1 && errno != EEXIST) {
+            fail("symlink(/dev/...)");
+        }
+    }
+
     // 7. Cleanup: detach and remove the old root.
     if (umount2("/.old_root", MNT_DETACH) == -1) {
         fail("umount2(/.old_root)");
