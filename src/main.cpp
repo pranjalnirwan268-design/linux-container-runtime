@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <csignal>
 #include <exception>
 #include <string>
 #include <vector>
@@ -39,6 +40,14 @@ bool parse_u64(const char* s, uint64_t& out) {
     }
     out = static_cast<uint64_t>(v);
     return true;
+}
+
+volatile sig_atomic_t g_child_pid = -1;
+
+void forward_signal(int sig){
+    if (g_child_pid > 0){
+        kill(static_cast<pid_t>(g_child_pid), sig);
+    }
 }
 
 } // namespace
@@ -122,6 +131,15 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
+    g_child_pid = child;
+
+    struct sigaction sa{};
+    sa.sa_handler = forward_signal;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+    sigaction(SIGINT, &sa, nullptr);
+    sigaction(SIGTERM, &sa, nullptr);
+
     const int sync_fd = ContainerProcess::sync_write_fd();
 
     // --- Apply cgroup v2 limits (host side) ---------------------------------
@@ -174,6 +192,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "[main] container ended abnormally\n");
             exit_code = EXIT_FAILURE;
         }
+        g_child_pid = -1;
         // cgroup destructor runs here, removing the (now empty) subtree.
     } catch (const std::exception& e) {
         std::fprintf(stderr, "[main] cgroup setup failed: %s\n", e.what());
@@ -183,6 +202,7 @@ int main(int argc, char** argv) {
         }
         int status = 0;
         waitpid(child, &status, 0);
+        g_child_pid = -1;
         return EXIT_FAILURE;
     }
 
