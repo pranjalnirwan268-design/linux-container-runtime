@@ -5,7 +5,7 @@ LDFLAGS = -lcap -lseccomp
 # Debug build: add -g and sanitizers, drop optimization.
 DEBUG_FLAGS = -std=c++20 -Wall -Wextra -Wpedantic -O0 -g -Iinclude
 
-SRC = src/main.cpp src/process.cpp src/filesystem.cpp src/cgroup.cpp src/security.cpp
+SRC = src/main.cpp src/process.cpp src/filesystem.cpp src/cgroup.cpp src/security.cpp src/network.cpp
 OBJ = $(SRC:.cpp=.o)
 TARGET = mini_container
 

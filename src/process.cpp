@@ -155,7 +155,7 @@ pid_t ContainerProcess::launch(const ContainerConfig& config) {
 
     // --- Clone --------------------------------------------------------------
     const int flags = CLONE_NEWPID | CLONE_NEWNS | CLONE_NEWUTS |
-                      CLONE_NEWIPC | SIGCHLD;
+                      CLONE_NEWIPC | CLONE_NEWNET | SIGCHLD;
 
     pid_t child = clone(&ContainerProcess::child_entry, stack_top, flags, ctx);
     if (child == -1) {

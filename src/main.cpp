@@ -1,6 +1,7 @@
-#include "config.hpp"
-#include "process.hpp"
 #include "cgroup.hpp"
+#include "config.hpp"
+#include "network.hpp"
+#include "process.hpp"
 
 #include <cerrno>
 #include <cstdio>
@@ -149,6 +150,9 @@ int main(int argc, char** argv) {
     try {
         CgroupController cgroup(child, config);
         cgroup.apply_limits();
+
+        NetworkManager net(child);
+        net.setup();
 
         // --- Release the child barrier --------------------------------------
         // The child is blocked on read(); write one byte now that limits are
